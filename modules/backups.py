@@ -119,6 +119,4 @@ def restore_backup(backup_path):
     # Step 3: Replace the current transaction data
     save_transactions(restored_transactions)
 
-    print("\nBackup restored successfully!")
-
     return restored_transactions

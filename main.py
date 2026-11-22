@@ -61,6 +61,7 @@ def main():
 
             # Restore the selected backup
              restored_transactions = restore_backup  (selected_backup)
+             print("\nBackup restored successfully!")
 
             # Update the application's transaction list
              transactions[:] = restored_transactions

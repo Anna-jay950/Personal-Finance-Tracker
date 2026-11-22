@@ -22,5 +22,13 @@
         "amount": 30000,
         "category": "Allowance",
         "date": "2026-11-09"
+    },
+    {
+        "id": "2ad26580-515e-42c3-8743-617b651b55af",
+        "type": "income",
+        "description": "Annie's afro",
+        "amount": 5000,
+        "category": "Investments",
+        "date": "2026-11-09"
     }
 ]
