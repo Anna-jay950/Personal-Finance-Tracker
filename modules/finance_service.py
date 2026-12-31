@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from modules import backups, data_manager
-from modules.calculations import calculate_totals
+from modules.calculations import calculate_totals, top_expense_categories
 from modules.transactions import expense_categories, income_categories
 
 _data_lock = threading.RLock()
@@ -32,6 +32,11 @@ def _read_transactions():
 def get_summary():
     with _data_lock:
         return calculate_totals(_read_transactions())
+
+
+def get_top_spending():
+    with _data_lock:
+        return top_expense_categories(_read_transactions())
 
 
 def get_transactions(search=None, transaction_type=None, category=None, date_from=None, date_to=None):

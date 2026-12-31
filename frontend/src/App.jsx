@@ -4,7 +4,7 @@ import {
   ChevronRight, CircleAlert, FileClock, FilterX, Plus, RotateCcw, Search,
   ShieldCheck, X,
 } from 'lucide-react'
-import { api, formatDate, formatDateTime, formatMoney } from './api'
+import { api, formatDate, formatDateTime, formatMoney, formatMonth } from './api'
 
 const navigation = [
   { id: 'overview', label: 'Overview', icon: BookOpen },
@@ -16,6 +16,8 @@ const emptyFilters = { search: '', type: '', category: '', date_from: '', date_t
 function App() {
   const [activeView, setActiveView] = useState('overview')
   const [summary, setSummary] = useState({ income: 0, expenses: 0, balance: 0 })
+  const [topSpending, setTopSpending] = useState(null)
+  const [topSpendingLoading, setTopSpendingLoading] = useState(true)
   const [transactions, setTransactions] = useState([])
   const [categories, setCategories] = useState({ income: [], expense: [] })
   const [backups, setBackups] = useState([])
@@ -34,6 +36,15 @@ function App() {
     try { setSummary(await api.getSummary()) }
     catch (error) { setPageError(error.message) }
     finally { setSummaryLoading(false) }
+  }, [])
+
+  const loadTopSpending = useCallback(async () => {
+    try { setTopSpending(await api.getTopSpending()) }
+    catch (error) {
+      setTopSpending(null)
+      setPageError(error.message)
+    }
+    finally { setTopSpendingLoading(false) }
   }, [])
 
   const loadCategories = useCallback(async () => {
@@ -68,6 +79,11 @@ function App() {
       .then((result) => { if (active) setSummary(result) })
       .catch((error) => { if (active) setPageError(error.message) })
       .finally(() => { if (active) setSummaryLoading(false) })
+
+    api.getTopSpending()
+      .then((result) => { if (active) setTopSpending(result) })
+      .catch((error) => { if (active) setPageError(error.message) })
+      .finally(() => { if (active) setTopSpendingLoading(false) })
 
     Promise.all([api.getCategories('income'), api.getCategories('expense')])
       .then(([income, expense]) => { if (active) setCategories({ income, expense }) })
@@ -113,7 +129,7 @@ function App() {
 
   const refreshCurrentData = async () => {
     await Promise.all([
-      loadSummary(), loadCategories(), loadBackups(),
+      loadSummary(), loadTopSpending(), loadCategories(), loadBackups(),
       loadTransactions(activeView === 'transactions' ? filters : {}),
     ])
   }
@@ -218,6 +234,7 @@ function App() {
               if (activeView === 'backups') loadBackups()
               else loadTransactions(activeView === 'transactions' ? filters : {})
               loadSummary()
+              loadTopSpending()
             }}>Try again</button>
           </div>}
           {notice && <div className="notice notice-success mb-6" role="status">
@@ -231,6 +248,7 @@ function App() {
 
           {activeView === 'overview' && <Overview
             summary={summary} summaryLoading={summaryLoading}
+            topSpending={topSpending} topSpendingLoading={topSpendingLoading}
             transactions={transactions.slice(0, 7)} transactionsLoading={transactionsLoading}
             onViewAll={() => changeView('transactions')} onAdd={() => setFormOpen(true)}
           />}
@@ -288,7 +306,7 @@ function Navigation({ activeView, onChange, compact = false }) {
   </div>
 }
 
-function Overview({ summary, summaryLoading, transactions, transactionsLoading, onViewAll, onAdd }) {
+function Overview({ summary, summaryLoading, topSpending, topSpendingLoading, transactions, transactionsLoading, onViewAll, onAdd }) {
   return <div className="space-y-8">
     <section aria-label="All-time totals" className="ledger-totals" aria-busy={summaryLoading}>
       <div className="ledger-total-row ledger-total-primary">
@@ -301,6 +319,7 @@ function Overview({ summary, summaryLoading, transactions, transactionsLoading, 
         <span>Expenses recorded</span><strong className="text-expense">{summaryLoading ? '—' : formatMoney(summary.expenses)}</strong>
       </div>
     </section>
+    <TopSpending result={topSpending} loading={topSpendingLoading} />
     <section aria-labelledby="recent-heading">
       <div className="section-heading">
         <div><h2 id="recent-heading">Recent entries</h2><p>The latest additions to your ledger.</p></div>
@@ -309,6 +328,27 @@ function Overview({ summary, summaryLoading, transactions, transactionsLoading, 
       <TransactionTable transactions={transactions} loading={transactionsLoading} onAdd={onAdd} />
     </section>
   </div>
+}
+
+function TopSpending({ result, loading }) {
+  let message = ''
+  if (loading) message = 'Loading…'
+  else if (!result) message = 'Your top category is unavailable right now.'
+  else if (!result.month) message = 'No expenses yet. Add one and your top category will show up here.'
+
+  return <section aria-labelledby="top-spending-heading" aria-busy={loading}>
+    <div className="section-heading">
+      <div>
+        <h2 id="top-spending-heading">Top spending category</h2>
+        <p>{message || `Expenses in ${formatMonth(result.month)}, the latest month with spending.`}</p>
+      </div>
+    </div>
+    {!message && <div className="ledger-totals">
+      {result.categories.map((category) => <div className="ledger-total-row" key={category.name}>
+        <span>{category.name}</span><strong className="text-expense">{formatMoney(category.amount)}</strong>
+      </div>)}
+    </div>}
+  </section>
 }
 
 function TransactionPage({ transactions, loading, filters, categories, onFilterChange, onClearFilters, onAdd }) {

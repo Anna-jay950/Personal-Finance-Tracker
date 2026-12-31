@@ -35,6 +35,14 @@ def summary():
         raise HTTPException(status_code=500, detail=str(error)) from error
 
 
+@app.get("/api/top-spending")
+def top_spending():
+    try:
+        return finance_service.get_top_spending()
+    except finance_service.FinanceDataError as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
+
+
 @app.get("/api/transactions")
 def transactions(
     search: str | None = None,

@@ -35,6 +35,8 @@ function queryString(values) {
 export const api = {
   getSummary: () => request('/api/summary'),
 
+  getTopSpending: () => request('/api/top-spending'),
+
   getTransactions: (filters = {}) =>
     request(`/api/transactions${queryString(filters)}`),
 
@@ -69,6 +71,13 @@ export function formatMoney(minorUnits) {
   }).format(minorUnits / 100)
 
   return `GH₵ ${formatted}`
+}
+
+export function formatMonth(value) {
+  return new Intl.DateTimeFormat('en-GH', {
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(`${value}-01T00:00:00`))
 }
 
 export function formatDate(value) {

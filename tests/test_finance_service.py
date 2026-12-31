@@ -4,7 +4,97 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
+from fastapi import HTTPException
+
+from backend import api
 from modules import backups, data_manager, finance_service
+from modules.calculations import top_expense_categories
+
+
+def _record(amount, category, day, transaction_type="expense"):
+    return {
+        "id": f"{day}-{category}-{amount}",
+        "type": transaction_type,
+        "description": "Test entry",
+        "amount": amount,
+        "category": category,
+        "date": day,
+    }
+
+
+class TopExpenseCategoriesTests(unittest.TestCase):
+    def test_no_expenses(self):
+        empty = {"month": None, "categories": []}
+        income_only = [_record(50000, "Salary", "2026-03-02", "income")]
+
+        self.assertEqual(top_expense_categories([]), empty)
+        self.assertEqual(top_expense_categories(income_only), empty)
+
+    def test_sums_each_category_and_picks_the_biggest(self):
+        records = [
+            _record(600, "Food", "2026-03-01"),
+            _record(1000, "Transport", "2026-03-02"),
+            _record(700, "Food", "2026-03-03"),
+        ]
+
+        self.assertEqual(
+            top_expense_categories(records),
+            {"month": "2026-03", "categories": [{"name": "Food", "amount": 1300}]},
+        )
+
+    def test_newer_income_does_not_change_the_month_or_total(self):
+        records = [
+            _record(500, "Food", "2026-03-01"),
+            _record(90000, "Food", "2026-03-05", "income"),
+            _record(50000, "Salary", "2026-04-02", "income"),
+        ]
+
+        self.assertEqual(
+            top_expense_categories(records),
+            {"month": "2026-03", "categories": [{"name": "Food", "amount": 500}]},
+        )
+
+    def test_latest_month_is_used_across_years_in_any_saved_order(self):
+        records = [
+            _record(100, "Data", "2026-01-02"),
+            _record(9000, "Rent", "2025-12-30"),
+            _record(8000, "Food", "2025-01-15"),
+        ]
+
+        self.assertEqual(
+            top_expense_categories(records),
+            {"month": "2026-01", "categories": [{"name": "Data", "amount": 100}]},
+        )
+
+    def test_returns_every_tied_category(self):
+        records = [
+            _record(500, "Food", "2026-03-01"),
+            _record(500, "Transport", "2026-03-02"),
+            _record(100, "Data", "2026-03-03"),
+        ]
+        two_way = [
+            {"name": "Food", "amount": 500},
+            {"name": "Transport", "amount": 500},
+        ]
+
+        self.assertEqual(top_expense_categories(records)["categories"], two_way)
+        records.append(_record(400, "Data", "2026-03-04"))
+        self.assertEqual(
+            top_expense_categories(records)["categories"],
+            [*two_way, {"name": "Data", "amount": 500}],
+        )
+
+    def test_ignores_capitals_and_keeps_the_first_spelling(self):
+        records = [
+            _record(300, "Food", "2026-03-01"),
+            _record(400, "Transport", "2026-03-02"),
+            _record(300, "food ", "2026-03-03"),
+        ]
+
+        self.assertEqual(
+            top_expense_categories(records)["categories"],
+            [{"name": "Food", "amount": 600}],
+        )
 
 
 class FinanceServiceTests(unittest.TestCase):
@@ -69,6 +159,22 @@ class FinanceServiceTests(unittest.TestCase):
             )],
             ["expense-1"],
         )
+
+    def test_top_spending_reads_saved_records(self):
+        data_manager.save_transactions([_record(1250, "Food", "2026-03-03")])
+        expected = {"month": "2026-03", "categories": [{"name": "Food", "amount": 1250}]}
+
+        self.assertEqual(finance_service.get_top_spending(), expected)
+        self.assertEqual(api.top_spending(), expected)
+
+    def test_top_spending_reports_corrupt_data(self):
+        data_manager.DATA_FILE.write_text("not json", encoding="utf-8")
+
+        with self.assertRaises(finance_service.FinanceDataError):
+            finance_service.get_top_spending()
+        with self.assertRaises(HTTPException) as raised:
+            api.top_spending()
+        self.assertEqual(raised.exception.status_code, 500)
 
     def test_restore_creates_a_safety_backup(self):
         original = [

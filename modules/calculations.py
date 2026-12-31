@@ -19,6 +19,34 @@ def calculate_totals(records):
     }
 
 
+def top_expense_categories(records):
+    """Return the biggest expense categories in the latest month with expenses."""
+    expenses = [record for record in records if record["type"] == "expense"]
+    if not expenses:
+        return {"month": None, "categories": []}
+
+    month = max(record["date"][:7] for record in expenses)
+    names = {}
+    totals = {}
+    for record in expenses:
+        if record["date"][:7] != month:
+            continue
+        name = record["category"].strip()
+        key = name.casefold()
+        names.setdefault(key, name)
+        totals[key] = totals.get(key, 0) + record["amount"]
+
+    highest = max(totals.values())
+    return {
+        "month": month,
+        "categories": [
+            {"name": names[key], "amount": amount}
+            for key, amount in totals.items()
+            if amount == highest
+        ],
+    }
+
+
 def calculate_balance():
     totals = calculate_totals(transactions)
 
