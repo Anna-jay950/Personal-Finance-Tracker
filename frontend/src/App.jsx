@@ -204,13 +204,13 @@ function App() {
       <div className="min-w-0">
         <header className="flex items-center justify-between border-b border-rule bg-paper-deep px-4 py-3 lg:hidden">
           <Brand compact />
-          <span className="rounded-full border border-rule px-3 py-1 text-xs font-semibold tracking-wide text-spruce">GH₵ · GHS</span>
+          <span className="text-xs font-semibold tracking-wide text-spruce">GH₵ · GHS</span>
         </header>
         <nav aria-label="Main navigation" className="flex gap-1 overflow-x-auto border-b border-rule bg-paper-deep px-3 py-2 lg:hidden">
           <Navigation activeView={activeView} onChange={changeView} compact />
         </nav>
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
+        <main className="mx-auto w-full max-w-[960px] px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
           <header className="mb-8 flex flex-col gap-5 border-b border-rule pb-6 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="text-[2rem] font-semibold leading-tight tracking-[-0.035em] text-spruce sm:text-4xl">{pageTitle}</h1>
@@ -325,7 +325,7 @@ function Overview({ summary, summaryLoading, topSpending, topSpendingLoading, tr
         <div><h2 id="recent-heading">Recent entries</h2><p>The latest additions to your ledger.</p></div>
         <button type="button" className="button button-quiet" onClick={onViewAll}>View all<ChevronRight size={16} aria-hidden="true" /></button>
       </div>
-      <TransactionTable transactions={transactions} loading={transactionsLoading} onAdd={onAdd} />
+      <TransactionTable transactions={transactions} loading={transactionsLoading} onAdd={onAdd} stackOnPhone />
     </section>
   </div>
 }
@@ -345,7 +345,8 @@ function TopSpending({ result, loading }) {
     </div>
     {!message && <div className="ledger-totals">
       {result.categories.map((category) => <div className="ledger-total-row" key={category.name}>
-        <span>{category.name}</span><strong className="text-expense">{formatMoney(category.amount)}</strong>
+        <span>{category.name}<span className="text-ink-muted"> · {Math.round(category.amount / result.total * 100)}% of {formatMonth(result.month).split(' ')[0]}&apos;s spending</span></span>
+        <strong className="whitespace-nowrap text-expense">{formatMoney(category.amount)}</strong>
       </div>)}
     </div>}
   </section>
@@ -384,7 +385,14 @@ function TransactionPage({ transactions, loading, filters, categories, onFilterC
   </section>
 }
 
-function TransactionTable({ transactions, loading, onAdd }) {
+function TransactionKind({ type }) {
+  return <span className={`transaction-kind ${type === 'income' ? 'transaction-kind-income' : 'transaction-kind-expense'}`}>
+    {type === 'income' ? <ArrowDownLeft size={14} aria-hidden="true" /> : <ArrowUpRight size={14} aria-hidden="true" />}
+    {type === 'income' ? 'Income' : 'Expense'}
+  </span>
+}
+
+function TransactionTable({ transactions, loading, onAdd, stackOnPhone = false }) {
   if (loading) return <div className="table-frame" aria-label="Loading transactions" aria-busy="true">
     <div className="hidden grid-cols-[1fr_2fr_1.2fr_1fr_1fr] border-b border-rule px-5 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted sm:grid">
       <span>Date</span><span>Description</span><span>Category</span><span>Type</span><span className="text-right">Amount</span>
@@ -399,18 +407,29 @@ function TransactionTable({ transactions, loading, onAdd }) {
     {onAdd && <button type="button" className="button button-secondary" onClick={onAdd}><Plus size={17} aria-hidden="true" />Add transaction</button>}
   </div>
 
-  return <div className="table-frame"><div className="overflow-x-auto">
+  return <div className="table-frame">
+    {stackOnPhone && <div className="md:hidden">{[...new Set(transactions.map((transaction) => transaction.date))].map((date) => <div key={date}>
+      <h3 className="ledger-date">{formatDate(date)}</h3>
+      <ul>{transactions.filter((transaction) => transaction.date === date).map((transaction) => <li key={transaction.id} className="ledger-entry">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 break-words font-semibold">{transaction.description}</span>
+          <span className={`whitespace-nowrap font-semibold tabular-nums ${transaction.type === 'income' ? 'text-income' : 'text-ink'}`}>{formatMoney(transaction.amount)}</span>
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[.8rem] text-ink-muted">
+          <span className="min-w-0 break-words">{transaction.category}</span><span aria-hidden="true">·</span>
+          <TransactionKind type={transaction.type} />
+        </div>
+      </li>)}</ul>
+    </div>)}</div>}
+    <div className={`overflow-x-auto ${stackOnPhone ? 'max-md:hidden' : ''}`}>
     <table className="ledger-table">
       <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Category</th><th scope="col">Type</th><th scope="col" className="text-right">Amount</th></tr></thead>
       <tbody>{transactions.map((transaction) => <tr key={transaction.id}>
         <td className="whitespace-nowrap text-ink-muted">{formatDate(transaction.date)}</td>
         <td className="max-w-[320px]"><span className="block truncate font-semibold text-ink">{transaction.description}</span></td>
         <td><span className="category-label">{transaction.category}</span></td>
-        <td><span className={`transaction-kind ${transaction.type === 'income' ? 'transaction-kind-income' : 'transaction-kind-expense'}`}>
-          {transaction.type === 'income' ? <ArrowDownLeft size={14} aria-hidden="true" /> : <ArrowUpRight size={14} aria-hidden="true" />}
-          {transaction.type === 'income' ? 'Income' : 'Expense'}
-        </span></td>
-        <td className={`whitespace-nowrap text-right font-semibold ${transaction.type === 'income' ? 'text-income' : 'text-ink'}`}>{formatMoney(transaction.amount)}</td>
+        <td><TransactionKind type={transaction.type} /></td>
+        <td className={`whitespace-nowrap text-right font-semibold tabular-nums ${transaction.type === 'income' ? 'text-income' : 'text-ink'}`}>{formatMoney(transaction.amount)}</td>
       </tr>)}</tbody>
     </table>
   </div></div>

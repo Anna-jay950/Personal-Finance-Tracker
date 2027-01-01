@@ -119,9 +119,9 @@ The palette pairs warm paper neutrals with spruce navigation and action color; i
 
 ## Layout
 
-At desktop widths the application uses a fixed-width navigation rail beside a flexible content region. The main content is capped at 1440px. Below the desktop breakpoint the rail becomes a compact, horizontally scrollable navigation strip. Totals form a ruled vertical register above recent transactions; data-management controls live on their own view.
+At desktop widths the application uses a fixed-width navigation rail beside a flexible content region. The main content is capped at 960px. Below the desktop breakpoint the rail becomes a compact, horizontally scrollable navigation strip. Totals form a ruled vertical register above recent transactions; data-management controls live on their own view.
 
-Transaction filters use a dense multi-column row on wide screens and a two-column arrangement at narrower widths. Tables preserve readable column widths and scroll horizontally when the viewport cannot show all fields. Spacing is compact around controls and more generous between major sections.
+Transaction filters use a dense multi-column row on wide screens and a two-column arrangement at narrower widths. From 1024px to 1180px, where the rail leaves less room, search takes its own row above the other filters. Tables preserve readable column widths and scroll horizontally when the viewport cannot show all fields; the exception is Recent entries, which below 768px becomes a stacked list under date headings. Spacing is compact around controls and more generous between major sections.
 
 ## Elevation & Depth
 
@@ -165,7 +165,7 @@ Controls use restrained 7–8px corners; the dialog uses a 12px radius. The ledg
 
 ### Ledger Register
 - **Style:** A three-line totals register uses a strong outer rule and fine row dividers; available balance is given slightly greater type weight.
-- **Behavior:** The recent-entry table and full transaction list share the same column labels, semantic type treatment, and amount alignment.
+- **Behavior:** The recent-entry table and full transaction list share the same column labels, semantic type treatment, and amount alignment. Below 768px, recent entries drop the column labels and stack each entry, keeping the type label and right-aligned amount.
 
 ## Do's and Don'ts
 

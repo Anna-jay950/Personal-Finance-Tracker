@@ -107,7 +107,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .ledger-table td { height: 58px; border-bottom: 1px solid #ddd3c1; padding: 9px 14px; font-size: .86rem; }
 .ledger-table tbody tr:last-child td { border-bottom: 0; }
 .ledger-table tbody tr:hover { background: rgb(231 221 202 / 52%); }
-.transaction-kind { display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; font-weight: 650; }
+.ledger-entry { border-bottom: 1px solid #ddd3c1; padding: 11px 14px; font-size: .86rem; }
+.ledger-date {
+  margin: 0; border-bottom: 1px solid #c9bda7; padding: 10px 14px 7px; color: #52635a;
+  font-size: .72rem; font-weight: 700; letter-spacing: .075em; text-transform: uppercase;
+}
+div:last-child > ul > .ledger-entry:last-child { border-bottom: 0; }
+.transaction-kind {display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; font-weight: 650; }
 .transaction-kind-income { color: #315b3c; }
 .transaction-kind-expense { color: #8d392f; }
 .category-label { display: inline-block; border-bottom: 1px solid #d5c7ad; padding: 2px 0; color: #52635a; font-size: .82rem; }
@@ -195,6 +201,11 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .filter-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .search-field { grid-column: 1 / -1; }
   .filter-clear { justify-self: start; }
+}
+/* The sidebar leaves too little room here for search and four filters in one row. */
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .filter-sheet { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+  .search-field { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
   .ledger-total-row { min-height: 48px; padding-inline: 11px; font-size: .84rem; }

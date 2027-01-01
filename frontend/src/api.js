@@ -35,7 +35,17 @@ function queryString(values) {
 export const api = {
   getSummary: () => request('/api/summary'),
 
-  getTopSpending: () => request('/api/top-spending'),
+  // Adds the month's total spending, so each top category can show its share.
+  getTopSpending: async () => {
+    const result = await request('/api/top-spending')
+    if (!result.month) return result
+    const [year, month] = result.month.split('-').map(Number)
+    const lastDay = new Date(year, month, 0).getDate()
+    const expenses = await api.getTransactions({
+      type: 'expense', date_from: `${result.month}-01`, date_to: `${result.month}-${lastDay}`,
+    })
+    return { ...result, total: expenses.reduce((sum, expense) => sum + expense.amount, 0) }
+  },
 
   getTransactions: (filters = {}) =>
     request(`/api/transactions${queryString(filters)}`),

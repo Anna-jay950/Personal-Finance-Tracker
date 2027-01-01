@@ -7,7 +7,7 @@ from unittest.mock import patch
 from fastapi import HTTPException
 
 from backend import api
-from modules import backups, data_manager, finance_service
+from modules import backups, data_manager, finance_service, transactions
 from modules.calculations import top_expense_categories
 
 
@@ -116,6 +116,23 @@ class FinanceServiceTests(unittest.TestCase):
         self.assertIsNone(result["backup_warning"])
         self.assertEqual(len(data_manager.load_transactions()), 1)
         self.assertEqual(len(finance_service.list_backups()), 1)
+
+    def test_cli_add_transaction_creates_an_automatic_backup(self):
+        # Typed answers: type, description, amount, category number (1 is Food).
+        answers = ["expense", "Lunch", "12.34", "1"]
+        self.enterContext(patch.object(transactions, "transactions", []))
+        self.enterContext(patch("builtins.input", side_effect=answers))
+        self.enterContext(patch("builtins.print"))
+
+        transactions.add_transaction()
+
+        backup_files = list(backups.DATA_BACKUP_DIR.glob("backup_automatic_*.json"))
+        self.assertEqual(len(backup_files), 1)
+        saved = backups.validate_backup(backup_files[0])
+        self.assertEqual(
+            [(item["description"], item["amount"]) for item in saved],
+            [("Lunch", 1234)],
+        )
 
     def test_create_transaction_rejects_invalid_amounts(self):
         for amount in ("0", "-1.00", "1.234", "not-money"):
