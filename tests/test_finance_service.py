@@ -1,6 +1,6 @@
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -118,8 +118,9 @@ class FinanceServiceTests(unittest.TestCase):
         self.assertEqual(len(finance_service.list_backups()), 1)
 
     def test_cli_add_transaction_creates_an_automatic_backup(self):
-        # Typed answers: type, description, amount, category number (1 is Food).
-        answers = ["expense", "Lunch", "12.34", "1"]
+        # Typed answers: type, description, amount, category number (1 is Food),
+        # date (blank means today).
+        answers = ["expense", "Lunch", "12.34", "1", ""]
         self.enterContext(patch.object(transactions, "transactions", []))
         self.enterContext(patch("builtins.input", side_effect=answers))
         self.enterContext(patch("builtins.print"))
@@ -133,6 +134,104 @@ class FinanceServiceTests(unittest.TestCase):
             [(item["description"], item["amount"]) for item in saved],
             [("Lunch", 1234)],
         )
+
+    def _add_with_cli(self, *date_answers):
+        """Run the command line add with these date answers; return what it printed."""
+        answers = ["expense", "Lunch", "12.34", "1", *date_answers]
+        with (
+            patch.object(transactions, "transactions", []) as ledger,
+            patch("builtins.input", side_effect=answers),
+            patch("builtins.print") as printed,
+        ):
+            ledger.extend(data_manager.load_transactions())
+            transactions.add_transaction()
+        return [str(call.args[0]) for call in printed.call_args_list]
+
+    def test_cli_saves_blank_today_and_past_dates(self):
+        today = date.today()
+        yesterday = (today - timedelta(days=1)).isoformat()
+
+        for typed in ("", today.isoformat(), yesterday):
+            self._add_with_cli(typed)
+
+        self.assertEqual(
+            [item["date"] for item in data_manager.load_transactions()],
+            [today.isoformat(), today.isoformat(), yesterday],
+        )
+
+    def test_cli_asks_again_after_a_bad_or_future_date(self):
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+
+        printed = self._add_with_cli(
+            tomorrow, "abc", "2026-02-30", "20260105", "2026-01-05"
+        )
+
+        self.assertEqual(printed.count("Date cannot be in the future."), 1)
+        self.assertEqual(printed.count("Enter a real date as YYYY-MM-DD."), 3)
+        self.assertEqual(
+            [item["date"] for item in data_manager.load_transactions()],
+            ["2026-01-05"],
+        )
+        self.assertEqual(len(finance_service.list_backups()), 1)
+
+    def test_create_transaction_saves_blank_today_and_past_dates(self):
+        today = date.today().isoformat()
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+
+        for typed, saved in ((None, today), ("", today), (today, today), (yesterday, yesterday)):
+            with self.subTest(typed=typed):
+                result = finance_service.create_transaction(
+                    "expense", "Lunch", "1.00", "Food", typed
+                )
+                self.assertEqual(result["transaction"]["date"], saved)
+
+    def test_create_transaction_rejects_bad_and_future_dates(self):
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+
+        for typed in (tomorrow, "abc", "2026-02-30"):
+            with self.subTest(typed=typed):
+                with self.assertRaises(ValueError):
+                    finance_service.create_transaction(
+                        "expense", "Lunch", "1.00", "Food", typed
+                    )
+
+        self.assertFalse(data_manager.DATA_FILE.exists())
+        self.assertEqual(finance_service.list_backups(), [])
+
+    def test_api_passes_the_date_through_and_rejects_a_future_one(self):
+        entry = {"type": "expense", "description": "Lunch", "amount": "1.00", "category": "Food"}
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+
+        result = api.add_transaction(api.TransactionInput(**entry, date="2026-01-05"))
+        with self.assertRaises(HTTPException) as raised:
+            api.add_transaction(api.TransactionInput(**entry, date=tomorrow))
+
+        self.assertEqual(result["transaction"]["date"], "2026-01-05")
+        self.assertEqual(raised.exception.status_code, 422)
+        self.assertEqual(raised.exception.detail, "Date cannot be in the future.")
+
+    def test_older_entry_sorts_by_date_and_keeps_the_newer_top_category(self):
+        data_manager.save_transactions([_record(500, "Food", "2026-03-03")])
+
+        finance_service.create_transaction("expense", "Old bill", "90.00", "Rent", "2026-01-05")
+
+        self.assertEqual(
+            [item["date"] for item in finance_service.get_transactions()],
+            ["2026-03-03", "2026-01-05"],
+        )
+        self.assertEqual(finance_service.get_summary()["expenses"], 9500)
+        self.assertEqual(
+            finance_service.get_top_spending(),
+            {"month": "2026-03", "categories": [{"name": "Food", "amount": 500}]},
+        )
+
+    def test_saved_future_dates_still_load(self):
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+        records = [_record(500, "Food", tomorrow)]
+        data_manager.save_transactions(records)
+
+        self.assertEqual(finance_service.get_transactions(), records)
+        self.assertEqual(backups.validate_backup(data_manager.DATA_FILE), records)
 
     def test_create_transaction_rejects_invalid_amounts(self):
         for amount in ("0", "-1.00", "1.234", "not-money"):

@@ -1,12 +1,16 @@
 import re
 import threading
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from modules import backups, data_manager
 from modules.calculations import calculate_totals, top_expense_categories
-from modules.transactions import expense_categories, income_categories
+from modules.transactions import (
+    expense_categories,
+    income_categories,
+    parse_transaction_date,
+)
 
 _data_lock = threading.RLock()
 _BACKUP_NAME = re.compile(
@@ -95,7 +99,9 @@ def get_categories(transaction_type=None):
     return list(dict.fromkeys([*categories, *existing]))
 
 
-def create_transaction(transaction_type, description, amount, category):
+def create_transaction(
+    transaction_type, description, amount, category, transaction_date=None
+):
     if transaction_type not in ("income", "expense"):
         raise ValueError("Transaction type must be income or expense.")
 
@@ -128,7 +134,7 @@ def create_transaction(transaction_type, description, amount, category):
         "description": description,
         "amount": amount_minor,
         "category": category,
-        "date": date.today().isoformat(),
+        "date": parse_transaction_date(transaction_date),
     }
 
     with _data_lock:

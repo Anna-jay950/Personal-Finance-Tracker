@@ -16,6 +16,7 @@ class TransactionInput(BaseModel):
     description: str = Field(min_length=1)
     amount: str = Field(min_length=1)
     category: str = Field(min_length=1)
+    date: str | None = None
 
 
 class RestoreInput(BaseModel):
@@ -85,6 +86,7 @@ def add_transaction(transaction: TransactionInput):
             transaction.description,
             transaction.amount,
             transaction.category,
+            transaction.date,
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error

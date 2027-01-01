@@ -28,6 +28,25 @@ expense_categories = [
 transactions = []
 
 
+def parse_transaction_date(text):
+    """Return the date to save as YYYY-MM-DD. Blank means today."""
+    text = (text or "").strip()
+    today = date.today()
+    if not text:
+        return today.isoformat()
+
+    try:
+        parsed = date.fromisoformat(text)
+    except ValueError:
+        parsed = None
+    # fromisoformat also accepts forms such as 20260105, so compare the text.
+    if parsed is None or parsed.isoformat() != text:
+        raise ValueError("Enter a real date as YYYY-MM-DD.")
+    if parsed > today:
+        raise ValueError("Date cannot be in the future.")
+    return text
+
+
 def add_transaction():
 
     # Get transaction type
@@ -103,6 +122,17 @@ def add_transaction():
         except ValueError:
             print("Enter a valid number.")
 
+    # Get date
+
+    while True:
+        try:
+            transaction_date = parse_transaction_date(
+                input("Date (YYYY-MM-DD, blank for today): ")
+            )
+            break
+        except ValueError as error:
+            print(error)
+
     # Create transaction record
     transaction = {
         "id": str(uuid.uuid4()),
@@ -110,7 +140,7 @@ def add_transaction():
         "description": description,
         "amount": amount,
         "category": category,
-        "date": date.today().isoformat(),
+        "date": transaction_date,
     }
 
     transactions.append(transaction)

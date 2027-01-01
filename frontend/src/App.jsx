@@ -322,7 +322,7 @@ function Overview({ summary, summaryLoading, topSpending, topSpendingLoading, tr
     <TopSpending result={topSpending} loading={topSpendingLoading} />
     <section aria-labelledby="recent-heading">
       <div className="section-heading">
-        <div><h2 id="recent-heading">Recent entries</h2><p>The latest additions to your ledger.</p></div>
+        <div><h2 id="recent-heading">Recent entries</h2><p>Your most recent entries by date.</p></div>
         <button type="button" className="button button-quiet" onClick={onViewAll}>View all<ChevronRight size={16} aria-hidden="true" /></button>
       </div>
       <TransactionTable transactions={transactions} loading={transactionsLoading} onAdd={onAdd} stackOnPhone />
@@ -452,7 +452,7 @@ function TransactionDialog({ open, categories, error, onClose, onSubmit }) {
     const formData = new FormData(form)
     setSaving(true)
     try {
-      const succeeded = await onSubmit({ type, description: formData.get('description'), amount: formData.get('amount'), category: formData.get('category') })
+      const succeeded = await onSubmit({ type, description: formData.get('description'), amount: formData.get('amount'), category: formData.get('category'), date: formData.get('date') })
       if (succeeded) { form.reset(); setType('expense') }
     } finally { setSaving(false) }
   }
@@ -489,7 +489,10 @@ function TransactionDialog({ open, categories, error, onClose, onSubmit }) {
           <input name="category" type="text" list="transaction-category-options" autoComplete="off" placeholder="Choose or enter a category" required maxLength={60} />
           <datalist id="transaction-category-options">{(categories[type] || []).map((category) => <option key={category} value={category} />)}</datalist>
         </label>
-        <p className="flex items-center gap-2 text-xs text-ink-muted"><CalendarDays size={15} aria-hidden="true" />This entry will use today&apos;s date.</p>
+        <label className="form-field"><span>Date (optional)</span>
+          <input name="date" type="date" aria-describedby="transaction-date-hint" />
+        </label>
+        <p id="transaction-date-hint" className="flex items-center gap-2 text-xs text-ink-muted"><CalendarDays size={15} aria-hidden="true" />Leave blank to use today&apos;s date.</p>
         {error && <p className="notice notice-error" role="alert"><CircleAlert size={17} aria-hidden="true" />{error}</p>}
         <div className="flex flex-col-reverse gap-2 border-t border-rule pt-4 sm:flex-row sm:justify-end">
           <button type="button" className="button button-quiet" onClick={onClose}>Cancel</button>
